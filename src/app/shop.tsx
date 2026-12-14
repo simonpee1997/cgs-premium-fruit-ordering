@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { customerDeliveryNote } from "@/lib/customer-delivery-note";
 import {
+  ZoomIn,
   ArrowRight,
   ShoppingBag,
   Search,
@@ -29,6 +30,10 @@ import "./shop.css";
 type Line = { product_id: string; quantity: number };
 export default function Shop() {
   const router = useRouter();
+  const viewer = useRef<HTMLDialogElement>(null);
+  const [photo, setPhoto] = useState<{ src: string; name: string } | null>(
+    null,
+  );
   const [data, setData] = useState<Catalogue | null>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
@@ -1050,6 +1055,32 @@ export default function Shop() {
   );
   return (
     <div className="shop">
+      <dialog
+        className="shop-viewer"
+        ref={viewer}
+        aria-label={photo?.name || "Product photo"}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) viewer.current?.close();
+        }}
+        onClose={() => setPhoto(null)}
+      >
+        <button
+          type="button"
+          aria-label="Close photo"
+          onClick={() => viewer.current?.close()}
+        >
+          <X size={22} />
+        </button>
+        {photo && (
+          <Image
+            src={photo.src}
+            alt={photo.name}
+            width={1200}
+            height={1312}
+            unoptimized
+          />
+        )}
+      </dialog>
       <header className="shop-header">
         <Link href="/" className="shop-brand">
           <BrandLogo priority />
@@ -1149,13 +1180,30 @@ export default function Shop() {
                       <article className="shop-product" key={p.id}>
                         <div className={`shop-product-image shade-${i % 4}`}>
                           {p.image_url ? (
-                            <Image
-                              src={p.image_url}
-                              alt={p.name}
-                              width={500}
-                              height={500}
-                              unoptimized
-                            />
+                            <button
+                              type="button"
+                              className="shop-photo"
+                              aria-label={`Enlarge ${p.english_name || p.name}`}
+                              onClick={() => {
+                                if (p.image_url) {
+                                  setPhoto({
+                                    src: p.image_url,
+                                    name: p.english_name || p.name,
+                                  });
+                                  viewer.current?.showModal();
+                                }
+                              }}
+                            >
+                              <Image
+                                src={p.image_url}
+                                alt={p.name}
+                                width={500}
+                                height={547}
+                                unoptimized
+                                loading={i < 3 ? "eager" : "lazy"}
+                              />
+                              <ZoomIn size={17} aria-hidden="true" />
+                            </button>
                           ) : (
                             <div className="shop-mini-bag" aria-hidden="true">
                               <span>CHIPSTI</span>
@@ -1163,11 +1211,11 @@ export default function Shop() {
                               <small>{p.sku}</small>
                             </div>
                           )}
-                          <span className="shop-stock-label">
-                            {p.available > 0
-                              ? "Available"
-                              : "Currently sold out"}
-                          </span>
+                          {p.available <= 0 && (
+                            <span className="shop-stock-label">
+                              Currently sold out
+                            </span>
+                          )}
                         </div>
                         <div className="shop-product-info">
                           <small>
@@ -1179,6 +1227,7 @@ export default function Shop() {
                             <strong>{money(p.price_sen)}</strong>
                             <div
                               className="shop-card-quantity"
+                              data-empty={!selected && p.available > 0}
                               role="group"
                               aria-label={`${p.sku} quantity`}
                             >
@@ -1205,7 +1254,7 @@ export default function Shop() {
                               >
                                 <Plus size={18} aria-hidden="true" />
                                 {!selected && p.available > 0 && (
-                                  <span>Add</span>
+                                  <span>Add to basket</span>
                                 )}
                               </button>
                             </div>
