@@ -1,4 +1,5 @@
 "use client";
+import { orderItemEnglishName } from "@/lib/order-item-name";
 import ReceiptPdfActions from "@/components/receipt-pdf-actions";
 import {
   BankAccountDetails,
@@ -316,7 +317,7 @@ export default function OrderStatus({ token }: { token: string }) {
               </div>
               <hr />
               {order.items.map((i) => {
-                const englishName = i.english_name?.trim();
+                const englishName = orderItemEnglishName(i);
                 return (
                   <div className="shop-receipt-line" key={i.sku}>
                     <div>
