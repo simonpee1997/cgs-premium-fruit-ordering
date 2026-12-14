@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { customerDeliveryNote } from "@/lib/customer-delivery-note";
 import {
+  ZoomIn,
   ArrowRight,
   ShoppingBag,
   Search,
@@ -29,6 +30,10 @@ import "./shop.css";
 type Line = { product_id: string; quantity: number };
 export default function Shop() {
   const router = useRouter();
+  const viewer = useRef<HTMLDialogElement>(null);
+  const [photo, setPhoto] = useState<{ src: string; name: string } | null>(
+    null,
+  );
   const [data, setData] = useState<Catalogue | null>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
@@ -155,12 +160,13 @@ export default function Shop() {
     store?.delivery_note ||
       "Delivery availability and charges are shown at checkout when online ordering is open.",
   );
+  const quantities = new Map(
+    cart.map((line) => [line.product_id, line.quantity]),
+  );
+  const byId = new Map(products.map((product) => [product.id, product]));
   const count = cart.reduce((n, l) => n + l.quantity, 0),
     subtotal = cart.reduce(
-      (n, l) =>
-        n +
-        (products.find((p) => p.id === l.product_id)?.price_sen ?? 0) *
-          l.quantity,
+      (n, l) => n + (byId.get(l.product_id)?.price_sen ?? 0) * l.quantity,
       0,
     );
   const promoContext = JSON.stringify({
@@ -326,7 +332,7 @@ export default function Shop() {
     ...(canQR ? [{ id: "duitnow", label: "Touch ’n Go / DuitNow QR" }] : []),
   ];
   function quantity(id: string, delta: number) {
-    const p = products.find((p) => p.id === id);
+    const p = byId.get(id);
     if (!p || busy || !store?.enabled || p.available <= 0) return;
     key.current = "";
     setCart((lines) => {
@@ -672,7 +678,7 @@ export default function Shop() {
           <>
             <div className="shop-cart-items">
               {cart.map((l) => {
-                const p = products.find((p) => p.id === l.product_id);
+                const p = byId.get(l.product_id);
                 if (!p) return null;
                 return (
                   <div className="shop-cart-item" key={p.id}>
@@ -1049,6 +1055,32 @@ export default function Shop() {
   );
   return (
     <div className="shop">
+      <dialog
+        className="shop-viewer"
+        ref={viewer}
+        aria-label={photo?.name || "Product photo"}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) viewer.current?.close();
+        }}
+        onClose={() => setPhoto(null)}
+      >
+        <button
+          type="button"
+          aria-label="Close photo"
+          onClick={() => viewer.current?.close()}
+        >
+          <X size={22} />
+        </button>
+        {photo && (
+          <Image
+            src={photo.src}
+            alt={photo.name}
+            width={1200}
+            height={1312}
+            unoptimized
+          />
+        )}
+      </dialog>
       <header className="shop-header">
         <Link href="/" className="shop-brand">
           <BrandLogo priority />
@@ -1141,84 +1173,101 @@ export default function Shop() {
                   </div>
                 )}
                 <div className="shop-grid">
-                  {visible.map((p, i) => (
-                    <article className="shop-product" key={p.id}>
-                      <div className={`shop-product-image shade-${i % 4}`}>
-                        {p.image_url ? (
-                          <Image
-                            src={p.image_url}
-                            alt={p.name}
-                            width={500}
-                            height={500}
-                            unoptimized
-                          />
-                        ) : (
-                          <div className="shop-mini-bag" aria-hidden="true">
-                            <span>CHIPSTI</span>
-                            <Leaf size={38} strokeWidth={1} />
-                            <small>{p.sku}</small>
-                          </div>
-                        )}
-                        <span className="shop-stock-label">
-                          {p.available > 0 ? "Available" : "Currently sold out"}
-                        </span>
-                      </div>
-                      <div className="shop-product-info">
-                        <small>
-                          {p.category ?? "The collection"} · {p.sku}
-                        </small>
-                        <h3>{p.english_name?.trim() || p.name}</h3>
-                        {p.english_name?.trim() && <p lang="zh">{p.name}</p>}
-                        <div className="shop-product-purchase">
-                          <strong>{money(p.price_sen)}</strong>
-                          <div
-                            className="shop-card-quantity"
-                            role="group"
-                            aria-label={`${p.sku} quantity`}
-                          >
+                  {visible.map((p, i) => {
+                    const selected = quantities.get(p.id) ?? 0;
+                    const locked = busy || !store?.enabled || p.available <= 0;
+                    return (
+                      <article className="shop-product" key={p.id}>
+                        <div className={`shop-product-image shade-${i % 4}`}>
+                          {p.image_url ? (
                             <button
-                              onClick={() => quantity(p.id, -1)}
-                              disabled={
-                                busy ||
-                                !store?.enabled ||
-                                p.available <= 0 ||
-                                !cart.find((l) => l.product_id === p.id)
-                                  ?.quantity
-                              }
-                              aria-label={`Remove ${p.sku} from basket`}
+                              type="button"
+                              className="shop-photo"
+                              aria-label={`Enlarge ${p.english_name || p.name}`}
+                              onClick={() => {
+                                if (p.image_url) {
+                                  setPhoto({
+                                    src: p.image_url,
+                                    name: p.english_name || p.name,
+                                  });
+                                  viewer.current?.showModal();
+                                }
+                              }}
                             >
-                              <Minus size={18} aria-hidden="true" />
+                              <Image
+                                src={p.image_url}
+                                alt={p.name}
+                                width={500}
+                                height={547}
+                                unoptimized
+                                loading={i < 3 ? "eager" : "lazy"}
+                              />
+                              <ZoomIn size={17} aria-hidden="true" />
                             </button>
-                            <output
-                              aria-label={`Selected quantity for ${p.sku}`}
-                              aria-live="polite"
+                          ) : (
+                            <div className="shop-mini-bag" aria-hidden="true">
+                              <span>CHIPSTI</span>
+                              <Leaf size={38} strokeWidth={1} />
+                              <small>{p.sku}</small>
+                            </div>
+                          )}
+                          {p.available <= 0 && (
+                            <span className="shop-stock-label">
+                              Currently sold out
+                            </span>
+                          )}
+                        </div>
+                        <div className="shop-product-info">
+                          <small>
+                            {p.category ?? "The collection"} · {p.sku}
+                          </small>
+                          <h3>{p.english_name?.trim() || p.name}</h3>
+                          {p.english_name?.trim() && <p lang="zh">{p.name}</p>}
+                          <div className="shop-product-purchase">
+                            <strong>{money(p.price_sen)}</strong>
+                            <div
+                              className="shop-card-quantity"
+                              data-empty={!selected && p.available > 0}
+                              role="group"
+                              aria-label={`${p.sku} quantity`}
                             >
-                              {cart.find((l) => l.product_id === p.id)
-                                ?.quantity ?? 0}
-                            </output>
-                            <button
-                              onClick={() => quantity(p.id, 1)}
-                              disabled={
-                                busy ||
-                                !store?.enabled ||
-                                p.available <= 0 ||
-                                (cart.find((l) => l.product_id === p.id)
-                                  ?.quantity ?? 0) >= Math.min(100, p.available)
-                              }
-                              aria-label={`Add ${p.sku} to basket`}
-                            >
-                              <Plus size={18} aria-hidden="true" />
-                            </button>
+                              <button
+                                onClick={() => quantity(p.id, -1)}
+                                disabled={locked || !selected}
+                                aria-label={`Remove ${p.sku} from basket`}
+                              >
+                                <Minus size={18} aria-hidden="true" />
+                              </button>
+                              <output
+                                aria-label={`Selected quantity for ${p.sku}`}
+                                aria-live="polite"
+                              >
+                                {selected}
+                              </output>
+                              <button
+                                onClick={() => quantity(p.id, 1)}
+                                disabled={
+                                  locked ||
+                                  selected >= Math.min(100, p.available)
+                                }
+                                aria-label={`Add ${p.sku} to basket`}
+                              >
+                                <Plus size={18} aria-hidden="true" />
+                                {!selected && p.available > 0 && (
+                                  <span>Add to basket</span>
+                                )}
+                              </button>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      {p.description && (
-                        <p className="shop-product-description">
-                          {p.description}
-                        </p>
-                      )}
-                    </article>
-                  ))}
+                        {p.description && (
+                          <p className="shop-product-description">
+                            {p.description}
+                          </p>
+                        )}
+                      </article>
+                    );
+                  })}
                 </div>
                 {visible.length === 0 && (
                   <div className="shop-unavailable">

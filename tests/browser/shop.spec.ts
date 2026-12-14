@@ -275,7 +275,26 @@ test("quantity controls stay independent, honor stock and synchronize across fil
       exact: true,
     }),
   ).toBeDisabled();
-  for (let n = 0; n < 5; n++)
+  const add = group.getByRole("button", {
+    name: "Add LF-02 to basket",
+    exact: true,
+  });
+  async function checkTarget(button: typeof add) {
+    await expect(button).toBeVisible();
+    const size = await button.boundingBox();
+    expect(size!.width).toBeGreaterThanOrEqual(44);
+    expect(size!.height).toBeGreaterThanOrEqual(44);
+  }
+  await checkTarget(add);
+  await add.click();
+  await checkTarget(
+    group.getByRole("button", {
+      name: "Remove LF-02 from basket",
+      exact: true,
+    }),
+  );
+  await checkTarget(add);
+  for (let n = 1; n < 5; n++)
     await group
       .getByRole("button", { name: "Add LF-02 to basket", exact: true })
       .click();
@@ -327,9 +346,7 @@ test("quantity controls stay independent, honor stock and synchronize across fil
   ).toBeVisible();
   await page.getByRole("button", { name: "Close basket" }).click();
   await expect(group.getByRole("status")).toHaveText("0");
-  const size = await group.getByRole("button").first().boundingBox();
-  expect(size!.width).toBeGreaterThanOrEqual(44);
-  expect(size!.height).toBeGreaterThanOrEqual(44);
+  await checkTarget(add);
 });
 const deliveryAreas = [
   {
