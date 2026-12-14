@@ -193,7 +193,7 @@
 }
 .shop-product {
   border: 1px solid var(--shop-line);
-  border-radius: 10px;
+  border-radius: 16px;
   overflow: hidden;
   background: var(--shop-paper);
 }
@@ -1501,13 +1501,90 @@
 }
 .shop-shopping-layout .shop-product-image {
   height: auto;
-  aspect-ratio: 1.15;
+  aspect-ratio: 1199 / 1312;
   min-height: 0;
 }
-.shop-shopping-layout .shop-product-image > img {
-  height: 100%;
+
+.shop-photo {
   width: 100%;
-  object-fit: contain;
+  height: 100%;
+  position: relative;
+  padding: 0;
+  border: 0;
+  cursor: zoom-in;
+}
+.shop-photo svg,
+.shop-viewer button {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  background: #fffefaeb;
+  color: var(--shop-ink);
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  padding: 8px;
+  box-shadow: 0 2px 10px #25150725;
+}
+.shop .shop-photo:focus-visible {
+  outline-offset: -4px;
+}
+.shop-viewer {
+  margin: auto;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  max-width: 94vw;
+  max-height: 92dvh;
+  border-radius: 14px;
+}
+.shop-viewer::backdrop {
+  background: #10271fd9;
+}
+.shop-viewer img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-height: 92dvh;
+  max-width: 94vw;
+}
+.shop-viewer button {
+  top: 10px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.shop:has(.shop-viewer[open]) .shop-photo {
+  cursor: default;
+}
+.shop-shopping-layout .shop-card-quantity[data-empty="true"] {
+  display: flex;
+  position: relative;
+}
+.shop-card-quantity[data-empty="true"] :is(output, button:first-child) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.shop-card-quantity[data-empty="true"] button:last-child {
+  flex: 1;
+}
+.shop .shop-card-quantity button:focus-visible {
+  outline-offset: -4px;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .shop-photo img {
+    transition: transform 0.45s ease;
+  }
+  .shop-photo:hover img {
+    transform: scale(1.035);
+  }
+  .shop-product:hover {
+    box-shadow: 0 8px 26px #43260714;
+  }
 }
 .shop-shopping-layout .shop-mini-bag {
   width: 45%;
